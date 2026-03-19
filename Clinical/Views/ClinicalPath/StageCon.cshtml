@@ -1,0 +1,361 @@
+@{
+    Response.Charset = "UTF-8";
+    Response.ContentType = "text/html";
+}
+@model Clinical.Models.ClinicalPathViewModel
+@using System.Collections.Generic;
+@using System;
+
+@{
+    ViewBag.Title = "临床路径管理系统 - 演示模式 (" + DateTime.Now.ToString("yyyy-MM-dd") + ")";
+}
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewBag.Title</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.iconify.design/3/3.1.1/iconify.min.js"></script>
+    <style>
+        @@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+            background-color: #F0F2F5;
+            color: #262626;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #D9D9D9;
+            border-radius: 10px;
+        }
+        .active-stage {
+            border-bottom: 3px solid #1890FF;
+            color: #1890FF;
+            font-weight: 600;
+        }
+        .order-set-card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .transition-all { transition: all 0.3s ease; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col is-mb-ai-setting">
+    <!-- 1. 顶部信息栏 -->
+    <header class="h-16 bg-white border-b border-gray-200 px-6 flex items-center justify-between sticky top-0 z-50">
+        <div class="flex items-center space-x-6">
+            <div class="flex items-center text-[#1890FF] cursor-pointer hover:opacity-80">
+                <svg aria-hidden="true" class="iconify text-2xl iconify--mdi" data-icon="mdi:arrow-left" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5l-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5L8 11z" fill="currentColor"></path></svg>
+                <span class="ml-1 font-medium">返回列表</span>
+            </div>
+            <div class="h-6 w-[1px] bg-gray-300"></div>
+            <div class="flex items-center space-x-4">
+                <div>
+                    <span class="text-gray-500 text-xs">患者姓名</span>
+                    <p class="font-bold text-lg leading-tight">@Model.Patient.Name (@Model.Patient.Gender, @Model.Patient.Age 岁)</p>
+                </div>
+                <div class="px-3 border-l border-gray-200">
+                    <span class="text-gray-500 text-xs">主诊断</span>
+                    <p class="text-sm font-medium">@Model.Patient.MainDiagnosis</p>
+                </div>
+                <div class="px-3 border-l border-gray-200">
+                    <span class="text-gray-500 text-xs">入径日期</span>
+                    <p class="text-sm font-medium">@Model.Patient.AdmissionDate.ToString("yyyy-MM-dd")</p>
+                </div>
+                <div class="px-3 border-l border-gray-200">
+                    <span class="text-gray-500 text-xs text-red-500">拟手术日</span>
+                    <p class="text-sm font-bold text-red-600 underline">@Model.Patient.PlannedSurgeryDate.ToString("yyyy-MM-dd")</p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button class="px-4 py-2 border border-gray-300 rounded text-sm hover:bg-gray-50 flex items-center">
+                <svg aria-hidden="true" class="iconify mr-1 iconify--mdi" data-icon="mdi:file-export-outline" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5zm-2-9v7.1L13.9 16l-2.8 2.8L8.3 16l2.8-2.8L8.9 11z" fill="currentColor"></path></svg> 导出表单
+            </button>
+            <button class="px-4 py-2 bg-[#1890FF] text-white rounded text-sm hover:bg-blue-600 flex items-center shadow-sm">
+                <svg aria-hidden="true" class="iconify mr-1 iconify--mdi" data-icon="mdi:content-save-outline" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V7zm2 16H5V5h11.17L19 7.83zm-7-7c-1.66 0-3 1.34-3 3s1.34 3 3 3s3-1.34 3-3s-1.34-3-3-3M6 6h9v4H6z" fill="currentColor"></path></svg> 保存记录
+            </button>
+        </div>
+    </header>
+    
+    <!-- 2. 阶段导航 -->
+    <nav class="bg-white border-b border-gray-200 shadow-sm overflow-hidden overflow-x-auto custom-scrollbar">
+        <div class="flex min-w-max px-6">
+            @foreach (var stage in Model.Stages)
+            {
+                <div class="flex flex-col items-center py-4 px-8 cursor-pointer transition-all @(stage.IsActive ? "active-stage" : "opacity-60 hover:opacity-100")" onclick="selectStage(@stage.Id)">
+                    <span class="text-xs mb-1">@stage.Code</span>
+                    <span class="text-sm">@stage.Name</span>
+                    <div class="mt-2 w-2 h-2 rounded-full @(stage.IsCompleted ? "bg-green-500" : stage.IsActive ? "bg-[#1890FF]" : "bg-gray-300")"></div>
+                </div>
+            }
+        </div>
+    </nav>
+    
+    <main class="flex-1 p-6 flex gap-6 overflow-hidden">
+        <!-- 左侧：主要路径操作区 -->
+        <section class="flex-1 overflow-y-auto custom-scrollbar flex flex-col space-y-4">
+            <!-- 3. 当前阶段提示 -->
+            <div class="bg-blue-50 border-l-4 border-[#1890FF] p-4 rounded flex items-center justify-between">
+                <div>
+                    <h2 class="text-[#181a1b] font-bold text-base flex items-center">
+                        当前执行阶段：@Model.CurrentStage.Name (@Model.CurrentStage.Description)
+                        <span class="ml-2 px-2 py-0.5 bg-blue-100 text-[#1890FF] text-[10px] rounded uppercase font-bold tracking-wider">执行中</span>
+                    </h2>
+                    <p class="text-sm text-gray-600 mt-1">
+                        计划日期: <span class="font-medium">@Model.CurrentStage.PlannedDate.ToString("yyyy-MM-dd") 全部执行完毕建议时间：@Model.CurrentStage.PlannedDate.ToString("MM-dd") 18:00</span>
+                    </p>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs text-gray-500 block uppercase">阶段完成度</span>
+                    <div class="w-32 h-2 bg-gray-200 rounded-full mt-1 overflow-hidden">
+                        <div class="w-[@(Model.CurrentStage.CompletionRate)%] h-full bg-[#1890FF]"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 5. 一键操作按钮容器 -->
+            <div class="bg-white px-4 py-3 border border-gray-200 rounded-t-lg flex items-center justify-between">
+                <div class="flex items-center">
+                    <input class="w-4 h-4 text-[#1890FF] rounded accent-[#1890FF]" id="globalSelect" onclick="toggleAll(this)" type="checkbox" />
+                    <label class="ml-2 text-sm font-medium text-gray-700" for="globalSelect">全选路径标准医嘱包 (共@Model.CurrentStage.OrderPackages.Count项)</label>
+                </div>
+                <div class="flex space-x-2">
+                    <span class="text-xs text-gray-500 italic">自动根据病人特征筛选了匹配项</span>
+                </div>
+            </div>
+            
+            <!-- 4. 临床路径标准医嘱包列表 -->
+            <div class="space-y-3">
+                @foreach (var package in Model.CurrentStage.OrderPackages)
+                {
+                    <div class="order-set-card bg-white border border-gray-200 rounded-lg overflow-hidden transition-all shadow-sm @(package.IsLocked ? "opacity-70" : "")">
+                        <div class="flex items-center px-4 py-3 bg-gray-50 cursor-pointer @(package.IsLocked ? "grayscale" : "")" onclick="@(package.IsLocked ? "" : "toggleSet('" + package.Id + "')")">
+                            <input @(package.IsSelected ? "checked" : "") class="order-set-checkbox w-4 h-4 accent-[#1890FF]" type="checkbox" onclick="@(package.IsLocked ? "event.stopPropagation();" : "togglePackage('" + package.Id + "', this.checked)")" />
+                            <div class="ml-3 flex-1">
+                                <span class="text-sm font-bold text-gray-800 @(package.IsLocked ? "italic" : "")">@package.Name</span>
+                                @if (!string.IsNullOrEmpty(package.Description))
+                                {
+                                    <span class="ml-2 text-xs text-gray-500">@package.Description</span>
+                                }
+                            </div>
+                            @if (package.IsLocked)
+                            {
+                                <svg aria-hidden="true" class="iconify text-gray-400 iconify--mdi" data-icon="mdi:lock-outline" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M12 17a2 2 0 0 1-2-2c0-1.11.89-2 2-2a2 2 0 0 1 2 2a2 2 0 0 1-2 2m6 3V10H6v10zm0-12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10c0-1.11.89-2 2-2h1V6a5 5 0 0 1 5-5a5 5 0 0 1 5 5v2zm-6-5a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3" fill="currentColor"></path></svg>
+                            }
+                            else
+                            {
+                                <svg aria-hidden="true" class="iconify text-gray-400 transition-transform duration-300 iconify--mdi" data-icon="@(package.IsExpanded ? "mdi:chevron-down" : "mdi:chevron-right")" height="1em" id="@(package.Id)-icon" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="@(package.IsExpanded ? "M7.41 8.58L12 13.17l4.59-4.59L18 10l-6 6l-6-6z" : "M8.59 16.58L13.17 12L8.59 7.41L10 6l6 6l-6 6z")" fill="currentColor"></path></svg>
+                            }
+                        </div>
+                        @if (!package.IsLocked && package.Orders.Any())
+                        {
+                            <div class="px-4 py-2 border-t border-gray-100 bg-white" id="@package.Id">
+                                @foreach (var order in package.Orders)
+                                {
+                                    <div class="py-2 flex items-center justify-between border-b border-gray-50 last:border-0 hover:bg-gray-50">
+                                        <div class="flex items-center italic text-sm text-gray-700">
+                                            <input @(order.IsSelected ? "checked" : "") class="mr-3 accent-[#1890FF]" type="checkbox" onclick="toggleOrder('@package.Id', '@order.Id', this.checked)" /> @order.Name
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(order.Type))
+                                        {
+                                            <span class="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded">@order.Type</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+        
+        <!-- 右侧：6. 变异快速记录模块 -->
+        <aside class="w-80 flex flex-col space-y-4">
+            <div class="bg-white border border-gray-200 rounded-lg shadow-sm flex flex-col h-full">
+                <div class="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                    <h3 class="font-bold text-sm flex items-center">
+                        <svg aria-hidden="true" class="iconify mr-2 text-red-500 iconify--mdi" data-icon="mdi:alert-circle-outline" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M11 15h2v2h-2zm0-8h2v6h-2zm1-5C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2m0 18a8 8 0 0 1-8-8a8 8 0 0 1 8-8a8 8 0 0 1 8 8a8 8 0 0 1-8 8" fill="currentColor"></path></svg>
+                        路径变异记录
+                    </h3>
+                    <span class="text-[10px] font-bold text-gray-400">@Model.Variation.Id</span>
+                </div>
+                <div class="p-5 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
+                    <!-- 是否有变异 -->
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-2 uppercase">是否存在变异</label>
+                        <div class="flex p-1 bg-gray-100 rounded-lg">
+                            <button class="flex-1 py-1.5 text-xs font-medium rounded-md transition-all @(Model.Variation.HasVariation ? "text-gray-600" : "bg-white shadow-sm text-[#1890FF]")" onclick="switchVar(this, false)">无变异</button>
+                            <button class="flex-1 py-1.5 text-xs font-medium rounded-md transition-all @(Model.Variation.HasVariation ? "bg-white shadow-sm text-[#1890FF]" : "text-gray-600")" onclick="switchVar(this, true)">发生变异</button>
+                        </div>
+                    </div>
+                    <!-- 变异类型 -->
+                    <div class="space-y-4 @(Model.Variation.HasVariation ? "" : "opacity-40 pointer-events-none") transition-all duration-300" id="variationDetails">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 mb-2 uppercase">变异分类</label>
+                            <select class="w-full border border-gray-300 rounded px-2 py-2 text-sm focus:border-[#1890FF] outline-none">
+                                <option>患者因素 (拒绝检查/病情变化)</option>
+                                <option>医院/系统因素 (设备故障/床位不足)</option>
+                                <option>医师因素 (诊疗习惯/技术难度)</option>
+                                <option>社会因素 (家属缺席/费用问题)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 mb-2 uppercase">变异原因具体描述</label>
+                            <textarea class="w-full border border-gray-300 rounded p-3 text-sm h-32 resize-none focus:border-[#1890FF] outline-none" placeholder="请详细叙述变异的具体经过及其对路径进度的影响..."></textarea>
+                        </div>
+                        <div class="p-3 bg-red-50 border border-red-100 rounded text-[11px] text-red-600 leading-relaxed">
+                            <span class="font-bold">注意：</span> 记录变异将可能导致该患者路径节点偏移，若变异严重，请考虑点击"申请出径"按钮。
+                        </div>
+                    </div>
+                </div>
+                <div class="p-4 bg-gray-50 border-t border-gray-100">
+                </div>
+            </div>
+            
+            <!-- 数据辅助面板 -->
+            <div class="bg-[#262626] rounded-lg p-4 text-white">
+                <h4 class="text-xs font-bold text-gray-400 mb-3 flex items-center">
+                    <svg aria-hidden="true" class="iconify mr-2 iconify--mdi" data-icon="mdi:chart-timeline-variant" height="1em" role="img" viewBox="0 0 24 24" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="m3 14l.5.07L8.07 9.5a1.95 1.95 0 0 1 .52-1.91c.78-.79 2.04-.79 2.82 0c.53.52.7 1.26.52 1.91l2.57 2.57l.5-.07c.18 0 .35 0 .5.07l3.57-3.57C19 8.35 19 8.18 19 8a2 2 0 0 1 2-2a2 2 0 0 1 2 2a2 2 0 0 1-2 2c-.18 0-.35 0-.5-.07l-3.57 3.57c.07.15.07.32.07.5a2 2 0 0 1-2 2a2 2 0 0 1-2-2l.07-.5l-2.57-2.57c-.32.07-.68.07-1 0L4.93 15.5L5 16a2 2 0 0 1-2 2a2 2 0 0 1-2-2a2 2 0 0 1 2-2" fill="currentColor"></path></svg>
+                    路径效率预测
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-gray-400">同类平均住院日</span>
+                        <span class="font-mono text-green-400">@Model.AverageHospitalDays 天</span>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-gray-400">当前预测偏离</span>
+                        <span class="font-mono text-white">±@Model.PredictedDeviation 天</span>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-700">
+                        <div class="text-[10px] text-gray-500">遵循路径可使医疗费用平均降低 @Model.CostReductionRate%</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+    
+    <!-- 底部状态栏 -->
+    <footer class="h-10 bg-white border-t border-gray-200 px-6 flex items-center justify-between text-[11px] text-gray-400">
+        <div class="flex space-x-4">
+            <span>当前登录：@Model.CurrentUser</span>
+            <span>科室：@Model.Department</span>
+            <span>最后同步：@DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")</span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-green-500"></span>
+            <span>HIS 实时连接已加密</span>
+        </div>
+    </footer>
+
+    <script>
+        function toggleSet(id) {
+            const el = document.getElementById(id);
+            const icon = document.getElementById(id + '-icon');
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                icon.setAttribute('data-icon', 'mdi:chevron-down');
+            } else {
+                el.classList.add('hidden');
+                icon.setAttribute('data-icon', 'mdi:chevron-right');
+            }
+        }
+
+        function toggleAll(master) {
+            const checkboxes = document.querySelectorAll('.order-set-checkbox, #order1 input, #order2 input, #order3 input, #order4 input');
+            checkboxes.forEach(cb => cb.checked = master.checked);
+        }
+
+        function switchVar(btn, hasVariation) {
+            const container = btn.parentElement;
+            const buttons = container.querySelectorAll('button');
+            buttons.forEach(b => {
+                b.classList.remove('bg-white', 'shadow-sm', 'text-[#1890FF]');
+                b.classList.add('text-gray-600');
+            });
+            
+            btn.classList.add('bg-white', 'shadow-sm', 'text-[#1890FF]');
+            btn.classList.remove('text-gray-600');
+
+            const details = document.getElementById('variationDetails');
+            if (hasVariation) {
+                details.classList.remove('opacity-40', 'pointer-events-none');
+            } else {
+                details.classList.add('opacity-40', 'pointer-events-none');
+            }
+            
+            // 保存变异状态
+            fetch('@Url.Action("SaveVariation", "ClinicalPath")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    Id: '@Model.Variation.Id',
+                    HasVariation: hasVariation
+                })
+            });
+        }
+
+        function selectStage(stageId) {
+            fetch('@Url.Action("SelectStage", "ClinicalPath")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(stageId)
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 重新加载页面或更新视图
+                window.location.reload();
+            });
+        }
+
+        function togglePackage(packageId, isSelected) {
+            fetch('@Url.Action("ToggleOrderPackage", "ClinicalPath")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    packageId: packageId,
+                    isSelected: isSelected
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 更新UI
+                const packageElement = document.getElementById(packageId);
+                const orderCheckboxes = packageElement.querySelectorAll('input[type="checkbox"]');
+                orderCheckboxes.forEach(cb => cb.checked = isSelected);
+            });
+        }
+
+        function toggleOrder(packageId, orderId, isSelected) {
+            fetch('@Url.Action("ToggleOrderItem", "ClinicalPath")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    packageId: packageId,
+                    orderId: orderId,
+                    isSelected: isSelected
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 更新UI
+                const packageCheckbox = document.querySelector(`[onclick="togglePackage('${packageId}', this.checked)"]`);
+                packageCheckbox.checked = data.isSelected;
+            });
+        }
+    </script>
+</body>
+</html>
